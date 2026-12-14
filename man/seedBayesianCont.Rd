@@ -128,7 +128,7 @@ prior probability zero. \code{NULL} (default) means no restriction.
     \if{html}{\out{</div>}}
   }
   \subsection{Returns}{
-    A plot of the latent segmentation matrix
+    A ggplot2 object with the latent segmentation matrix
   }
 }
 

@@ -121,9 +121,9 @@ seedBayesianCont <- R6Class(
     #' @description
     #' Plot the latent discrete segmentation
     #'
-    #' @return A plot of the latent segmentation matrix
+    #' @return A ggplot2 object with the latent segmentation matrix
     plotZ = function(){
-      mrf2d::dplot(private$.zMatrix)
+      imageData$new(private$.zMatrix, continuous = FALSE)$plot() + ggplot2::coord_fixed()
     },
 
     #' @description
@@ -163,6 +163,11 @@ seedBayesianCont <- R6Class(
       log_post        <- private$log_posterior(par, distMatrix)
       kept            <- matrix(NA_real_, nrow = n_iter, ncol = n_total)
       update_interval <- max(1L, n_iter %/% 200L)
+
+      # contagem das classes de Z por pixel, em blocos de iterações, para obter a
+      # moda a posteriori de cada pixel com qualquer burn-in (arredondado ao bloco)
+      z_block_size <- ceiling(n_iter / min(20L, n_iter))
+      z_counts     <- array(0L, dim = c(dim, ncolors, ceiling(n_iter / z_block_size)))
       pb              <- txtProgressBar(min = 0, max = n_iter, style = 3)
 
       for (i in seq_len(n_iter)) {
@@ -189,6 +194,12 @@ seedBayesianCont <- R6Class(
         kept[i, seq(n_par_cont + 1L, n_pos_end)]  <- as.numeric(t(seed_pos))
         kept[i, seq(n_pos_end + 1L, n_noise_end)] <- c(private$.mus, private$.sigma2)
         kept[i, n_total] <- log_post - (lp[1] + lp[2] + lp[3])
+
+        # Z usado nesta iteração entra na contagem do seu bloco
+        b <- (i - 1L) %/% z_block_size + 1L
+        for (k in seq_len(ncolors)) {
+          z_counts[, , k, b] <- z_counts[, , k, b] + (private$.zMatrix == (k - 1L))
+        }
 
         # Atualizar Z, mus e sigma2 ao final de cada passo, MENOS na última iteração
         if (i < n_iter) {
@@ -235,7 +246,8 @@ seedBayesianCont <- R6Class(
         seeds            = private$.seeds,
         image            = imageData$new(private$.zMatrix),
         ncolors          = ncolors,
-        image_continuous = private$.image
+        image_continuous = private$.image,
+        z_counts         = list(counts = z_counts, block_size = z_block_size)
       )
     },
 

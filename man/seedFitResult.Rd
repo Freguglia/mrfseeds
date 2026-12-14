@@ -22,7 +22,7 @@ and estimated parameters
 Overlays:
 \itemize{
 \item The original image
-\item White crosses (+) marking seed positions
+\item The number of each seed (matching \verb{delta<s>} in the estimates) at its position
 \item White circles showing the influence radius of each seed
 (radius = delta/beta - 1, only if positive)
 }

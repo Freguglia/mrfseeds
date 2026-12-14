@@ -78,7 +78,7 @@ seedFitResult <- R6::R6Class(
     #' @details
     #' Overlays:
     #' - The original image
-    #' - White crosses (+) marking seed positions
+    #' - The number of each seed (matching `delta<s>` in the estimates) at its position
     #' - White circles showing the influence radius of each seed
     #'   (radius = delta/beta - 1, only if positive)
     #'
@@ -96,9 +96,6 @@ seedFitResult <- R6::R6Class(
         py    <- seed$position[2]
         delta <- seed$delta
 
-        p <- p + ggplot2::annotate("point", x = px, y = py,
-                          shape = 3, size = 3, color = "white", stroke = 1)
-
         r <- if (beta > 0) delta / beta - 1 else NA_real_
         if (!is.na(r) && r > 0) {
           p <- p + ggplot2::annotate("path",
@@ -108,7 +105,13 @@ seedFitResult <- R6::R6Class(
         }
       }
 
-      p
+      # número de cada seed na sua posição (mesma numeração de delta1, delta2, ...)
+      p + ggplot2::annotate("label",
+                            x = sapply(seeds, function(s) s$position[1]),
+                            y = sapply(seeds, function(s) s$position[2]),
+                            label = seq_along(seeds),
+                            fontface = "bold", size = 3.2,
+                            label.padding = ggplot2::unit(0.12, "lines"))
     }
   ),
 
