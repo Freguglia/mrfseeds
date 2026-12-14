@@ -430,7 +430,8 @@ seedBayesianResult <- R6Class(
 #' priors <- list(
 #'   shape_alpha = 2, rate_alpha = 2,
 #'   shape_beta  = 2, rate_beta  = 2,
-#'   shape_delta = 2, rate_delta = 2
+#'   shape_delta = 2, rate_delta = 2,
+#'   min_dist = 5  # optional: seeds must be more than 5 pixels apart
 #' )
 #'
 #' # Create Bayesian sampler
@@ -461,6 +462,11 @@ seedBayesian <- R6Class(
     #'   - `shape_alpha`, `rate_alpha`: Gamma priors for alpha
     #'   - `shape_beta`, `rate_beta`: Gamma priors for beta
     #'   - `shape_delta`, `rate_delta`: Gamma priors for deltas
+    #'   - `min_dist`: optional. Minimum separation between seeds. The prior on
+    #'     seed positions is uniform over the configurations in which every pair of
+    #'     seeds is at Euclidean distance (in pixels) strictly greater than
+    #'     `min_dist`; configurations with two seeds at distance `<= min_dist` have
+    #'     prior probability zero. `NULL` (default) means no restriction.
     #'
     #' @return A seedBayesian object
     initialize = function(image, seeds_info, ncolors, priors) {
@@ -468,6 +474,7 @@ seedBayesian <- R6Class(
       private$.seeds      <- self$seeds_kmeans(seeds_info)
       private$.ncolors    <- ncolors
       private$.priors     <- priors
+      validate_min_dist(priors$min_dist)
       private$.seedColors <- as.integer(sapply(private$.seeds, function(s) s$color))
 
       nrows <- image$dim[1]
@@ -569,6 +576,8 @@ seedBayesian <- R6Class(
         as.integer(do.call(rbind, lapply(private$.seeds, function(s) s$position))),
         nrow = nseeds, ncol = 2L
       )
+      min_dist <- p$min_dist
+      check_seed_min_dist(seed_pos, min_dist)
 
       # construir distMatrix inicial
       distMatrix <- matrix(0.0, nrow = length(private$.pos_x), ncol = nseeds)
@@ -601,6 +610,10 @@ seedBayesian <- R6Class(
           # rejeitar propostas fora dos limites (prior uniforme sobre pixels)
           if (pos_prop[1L] < 1L || pos_prop[1L] > nrows ||
               pos_prop[2L] < 1L || pos_prop[2L] > ncols) next
+
+          # rejeitar propostas a distância <= min_dist de outra seed
+          # (prior uniforme restrita a configurações com seeds separadas)
+          if (seed_too_close(pos_prop, seed_pos, s, min_dist)) next
 
           dist_col_prop        <- private$compute_dist_col(pos_prop[1L], pos_prop[2L])
           distMatrix_prop      <- distMatrix
@@ -665,7 +678,12 @@ seedBayesian <- R6Class(
       cat(sprintf("    alpha ~ Gamma(%.2f, %.2f)\n", p$shape_alpha, p$rate_alpha))
       cat(sprintf("    beta  ~ Gamma(%.2f, %.2f)\n", p$shape_beta,  p$rate_beta))
       cat(sprintf("    delta ~ Gamma(%.2f, %.2f)\n", p$shape_delta, p$rate_delta))
-      cat("    positions  ~ Uniform\n")
+      if (is.null(p$min_dist)) {
+        cat("    positions  ~ Uniform\n")
+      } else {
+        cat(sprintf("    positions  ~ Uniform, restricted to pairwise distances > %g\n",
+                    p$min_dist))
+      }
       invisible(self)
     }
   ),
@@ -725,6 +743,7 @@ seedBayesian <- R6Class(
 #'   shape_alpha = 2, rate_alpha = 2,
 #'   shape_beta  = 2, rate_beta  = 2,
 #'   shape_delta = 2, rate_delta = 2,
+#'   min_dist = 5,       # optional: seeds must be more than 5 pixels apart
 #'   m = 0, tau = 0.01,  # Normal priors for mus
 #'   a = 1, b = 1        # Inverse-Gamma priors for sigma2
 #' )
@@ -752,7 +771,17 @@ seedBayesianCont <- R6Class(
     #' @param image An `imageData` object with continuous pixel values
     #' @param seeds_info A list of seed configuration objects with `color` and `n_seeds`
     #' @param ncolors Integer. The number of color/class categories
-    #' @param priors A list with prior hyperparameters
+    #' @param priors A list with prior hyperparameters:
+    #'   - `shape_alpha`, `rate_alpha`: Gamma priors for alpha
+    #'   - `shape_beta`, `rate_beta`: Gamma priors for beta
+    #'   - `shape_delta`, `rate_delta`: Gamma priors for deltas
+    #'   - `m`, `tau`: Normal prior for the class means
+    #'   - `a`, `b`: Inverse-Gamma prior for the class variances
+    #'   - `min_dist`: optional. Minimum separation between seeds. The prior on
+    #'     seed positions is uniform over the configurations in which every pair of
+    #'     seeds is at Euclidean distance (in pixels) strictly greater than
+    #'     `min_dist`; configurations with two seeds at distance `<= min_dist` have
+    #'     prior probability zero. `NULL` (default) means no restriction.
     #'
     #' @return A seedBayesianCont object
     initialize = function(image, seeds_info, ncolors, priors) {
@@ -761,6 +790,7 @@ seedBayesianCont <- R6Class(
       private$.seeds       <- NULL
       private$.ncolors    <- ncolors
       private$.priors     <- priors
+      validate_min_dist(priors$min_dist)
       private$.seedColors  <- NULL
       private$.zMatrix     <- NULL
       private$.mus         <- NULL
@@ -905,6 +935,8 @@ seedBayesianCont <- R6Class(
         as.integer(do.call(rbind, lapply(private$.seeds, function(s) s$position))),
         nrow = nseeds, ncol = 2L
       )
+      min_dist <- p$min_dist
+      check_seed_min_dist(seed_pos, min_dist)
 
       # construir distMatrix inicial
       distMatrix <- matrix(0.0, nrow = length(private$.pos_x), ncol = nseeds)
@@ -937,6 +969,10 @@ seedBayesianCont <- R6Class(
           # rejeitar propostas fora dos limites (prior uniforme sobre pixels)
           if (pos_prop[1L] < 1L || pos_prop[1L] > nrows ||
               pos_prop[2L] < 1L || pos_prop[2L] > ncols) next
+
+          # rejeitar propostas a distância <= min_dist de outra seed
+          # (prior uniforme restrita a configurações com seeds separadas)
+          if (seed_too_close(pos_prop, seed_pos, s, min_dist)) next
 
           dist_col_prop        <- private$compute_dist_col(pos_prop[1L], pos_prop[2L])
           distMatrix_prop      <- distMatrix
@@ -1041,7 +1077,12 @@ seedBayesianCont <- R6Class(
       cat(sprintf("    delta ~ Gamma(%.2f, %.2f)\n", p$shape_delta, p$rate_delta))
       cat(sprintf("    mu    ~ Normal(m = %.2f, tau = %.4f)  (comum a todas as classes)\n", p$m, p$tau))
       cat(sprintf("    sigma2 ~ InvGamma(%.2f, %.2f)  (comum a todas as classes)\n", p$a, p$b))
-      cat("    positions  ~ Uniform\n")
+      if (is.null(p$min_dist)) {
+        cat("    positions  ~ Uniform\n")
+      } else {
+        cat(sprintf("    positions  ~ Uniform, restricted to pairwise distances > %g\n",
+                    p$min_dist))
+      }
       invisible(self)
     }
   ),
@@ -1145,3 +1186,42 @@ seedBayesianCont <- R6Class(
     .pos_y      = NULL
   )
 )
+
+# Internal helpers for the minimum-separation prior on seed positions --------
+
+# Checks that `min_dist` is NULL or a single non-negative number.
+validate_min_dist <- function(min_dist) {
+  if (is.null(min_dist)) return(invisible(TRUE))
+  if (!is.numeric(min_dist) || length(min_dist) != 1L ||
+      !is.finite(min_dist) || min_dist < 0) {
+    stop("`priors$min_dist` must be NULL or a single non-negative number.",
+         call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
+# TRUE if position `pos` is at Euclidean distance <= `min_dist` from any seed
+# in `seed_pos` other than seed `s`. Always FALSE when `min_dist` is NULL.
+seed_too_close <- function(pos, seed_pos, s, min_dist) {
+  if (is.null(min_dist) || nrow(seed_pos) < 2L) return(FALSE)
+  others <- seed_pos[-s, , drop = FALSE]
+  d2 <- (others[, 1L] - pos[1L])^2 + (others[, 2L] - pos[2L])^2
+  any(d2 <= min_dist^2)
+}
+
+# Stops with an informative error if the configuration in `seed_pos` has zero
+# prior probability, i.e. two seeds at distance <= `min_dist`.
+check_seed_min_dist <- function(seed_pos, min_dist) {
+  if (is.null(min_dist) || nrow(seed_pos) < 2L) return(invisible(TRUE))
+  d   <- as.matrix(stats::dist(seed_pos))
+  bad <- which(d <= min_dist & upper.tri(d), arr.ind = TRUE)
+  if (nrow(bad) > 0L) {
+    pairs <- sprintf("seeds %d and %d (distance %.2f)",
+                     bad[, 1L], bad[, 2L], d[bad])
+    stop(sprintf(paste0(
+      "The initial seed positions violate `min_dist = %g`: %s. ",
+      "Use a smaller `min_dist` or initial positions that are further apart."),
+      min_dist, paste(pairs, collapse = "; ")), call. = FALSE)
+  }
+  invisible(TRUE)
+}

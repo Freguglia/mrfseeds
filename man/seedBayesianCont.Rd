@@ -29,6 +29,7 @@ priors <- list(
   shape_alpha = 2, rate_alpha = 2,
   shape_beta  = 2, rate_beta  = 2,
   shape_delta = 2, rate_delta = 2,
+  min_dist = 5,       # optional: seeds must be more than 5 pixels apart
   m = 0, tau = 0.01,  # Normal priors for mus
   a = 1, b = 1        # Inverse-Gamma priors for sigma2
 )
@@ -73,7 +74,19 @@ result <- bayes$run(n_iter = 5000, step_size = 0.1)
       \item{\code{image}}{An \code{imageData} object with continuous pixel values}
       \item{\code{seeds_info}}{A list of seed configuration objects with \code{color} and \code{n_seeds}}
       \item{\code{ncolors}}{Integer. The number of color/class categories}
-      \item{\code{priors}}{A list with prior hyperparameters}
+      \item{\code{priors}}{A list with prior hyperparameters:
+\itemize{
+\item \code{shape_alpha}, \code{rate_alpha}: Gamma priors for alpha
+\item \code{shape_beta}, \code{rate_beta}: Gamma priors for beta
+\item \code{shape_delta}, \code{rate_delta}: Gamma priors for deltas
+\item \code{m}, \code{tau}: Normal prior for the class means
+\item \code{a}, \code{b}: Inverse-Gamma prior for the class variances
+\item \code{min_dist}: optional. Minimum separation between seeds. The prior on
+seed positions is uniform over the configurations in which every pair of
+seeds is at Euclidean distance (in pixels) strictly greater than
+\code{min_dist}; configurations with two seeds at distance \verb{<= min_dist} have
+prior probability zero. \code{NULL} (default) means no restriction.
+}}
     }
     \if{html}{\out{</div>}}
   }
