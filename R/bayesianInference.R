@@ -471,6 +471,7 @@ seedBayesian <- R6Class(
     #' @return A seedBayesian object
     initialize = function(image, seeds_info, ncolors, priors) {
       private$.image      <- image
+      private$.seeds_info <- seeds_info
       private$.seeds      <- self$seeds_kmeans(seeds_info)
       private$.ncolors    <- ncolors
       private$.priors     <- priors
@@ -559,7 +560,7 @@ seedBayesian <- R6Class(
         message("Initializing from maximum pseudo-likelihood estimate...")
         fitter <- seedModelFitter$new(
           image   = private$.image,
-          seeds_info   = seeds_info,
+          seeds_info   = private$.seeds_info,
           ncolors = private$.ncolors
         )
         est <- fitter$fit()$estimates
@@ -714,6 +715,7 @@ seedBayesian <- R6Class(
         sum(dgamma(par[seq(3L, 2L + nseeds)], p$shape_delta, p$rate_delta, log = TRUE))
     },
     .image      = NULL,
+    .seeds_info = NULL,
     .seeds      = NULL,
     .ncolors    = NULL,
     .priors     = NULL,
